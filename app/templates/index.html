@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Local Media Downloader</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}" />
+  </head>
+  <body>
+    <main class="page">
+      <section class="panel">
+        <h1>Local Media Downloader</h1>
+
+        <form id="download-form">
+          <label for="url">Video URL</label>
+          <input
+            id="url"
+            name="url"
+            type="url"
+            placeholder="https://example.com/video"
+            required
+          />
+
+          <fieldset>
+            <legend>Download type</legend>
+            <label class="choice">
+              <input type="radio" name="download_type" value="video" checked />
+              <span>Video as MP4</span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="download_type" value="audio" />
+              <span>Audio as MP3</span>
+            </label>
+          </fieldset>
+
+          <button id="submit-button" type="submit">Download</button>
+        </form>
+
+        <p id="status" class="status" role="status" aria-live="polite">Ready.</p>
+      </section>
+    </main>
+
+    <script>
+      const form = document.querySelector("#download-form");
+      const statusEl = document.querySelector("#status");
+      const submitButton = document.querySelector("#submit-button");
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        statusEl.className = "status";
+        statusEl.textContent = "Downloading...";
+        submitButton.disabled = true;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+
+        try {
+          const response = await fetch("/download", {
+            method: "POST",
+            body: new FormData(form),
+          });
+          const result = await response.json();
+
+          if (!response.ok || result.status === "error") {
+            throw new Error(result.message || "Download failed.");
+          }
+
+          statusEl.className = "status success";
+          statusEl.textContent = result.message;
+          form.reset();
+        } catch (error) {
+          statusEl.className = "status error";
+          statusEl.textContent = error.message;
+        } finally {
+          submitButton.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
