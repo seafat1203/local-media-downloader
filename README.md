@@ -78,9 +78,19 @@ downloads/
 
 ## 7. 常见问题
 
+### YouTube 提示 “Sign in to confirm your age”
+
+先用浏览器登录 YouTube，确认该账号可以播放目标视频。停止本地服务，再用同一浏览器的登录状态启动服务。例如，使用 Chrome 时运行：
+
+```bash
+YOUTUBE_COOKIES_FROM_BROWSER=chrome uvicorn app.main:app --reload
+```
+
+使用 Firefox 或 Safari 时，将 `chrome` 换为 `firefox` 或 `safari`。使用特定 Chrome 配置文件时可填写 `'chrome:Profile 1'`。重新提交视频的 YouTube HTTPS 链接即可，MP4 和 MP3 均适用。
+
 ### SSL CERTIFICATE_VERIFY_FAILED
 
-如果遇到 SSL 证书错误，当前后端已经给 `yt-dlp` 加了：
+匿名下载时，后端会给 `yt-dlp` 加上以下选项。使用浏览器登录状态时会启用证书校验。
 
 ```bash
 --no-check-certificate

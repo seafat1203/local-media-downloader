@@ -1,6 +1,8 @@
+import os
 import shlex
 import subprocess
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -40,11 +42,24 @@ async def download_media(url: str = Form(""), download_type: str = Form("")):
     output_template = str(DOWNLOADS_DIR / "%(title).200B [%(id)s].%(ext)s")
     command = [
         "yt-dlp",
-        "--no-check-certificate",
         "--no-playlist",
         "-o",
         output_template,
     ]
+
+    try:
+        target = urlsplit(cleaned_url)
+        host = target.hostname or ""
+    except ValueError:
+        return JSONResponse(status_code=400, content={"status": "error", "message": "Invalid video URL."})
+
+    youtube = host in {"youtube.com", "youtu.be"} or host.endswith(".youtube.com")
+    browser = os.environ.get("YOUTUBE_COOKIES_FROM_BROWSER", "").strip()
+    authenticated = youtube and target.scheme == "https" and bool(browser)
+    if authenticated:
+        command.extend(["--cookies-from-browser", browser])
+    else:
+        command.append("--no-check-certificate")
 
     if download_type == "video":
         command.extend(
@@ -68,7 +83,7 @@ async def download_media(url: str = Form(""), download_type: str = Form("")):
             ]
         )
 
-    command.append(cleaned_url)
+    command.extend(["--", cleaned_url])
     print(f"Running command: {shlex.join(command)}", flush=True)
 
     try:
@@ -80,6 +95,15 @@ async def download_media(url: str = Form(""), download_type: str = Form("")):
         }
     except subprocess.CalledProcessError as exc:
         error_output = exc.stderr.strip() or exc.stdout.strip() or str(exc)
+        if youtube and "sign in to confirm your age" in error_output.lower():
+            message = (
+                "Open this video in the configured browser profile and confirm you can play it, then retry."
+                if authenticated else
+                "YouTube requires age confirmation. Sign in to a browser profile that can play this video, "
+                "then restart the app with YOUTUBE_COOKIES_FROM_BROWSER set to that browser "
+                "(for example, chrome). Retry with the HTTPS video link."
+            )
+            return JSONResponse(status_code=403, content={"status": "error", "message": message})
         return JSONResponse(
             status_code=500,
             content={"status": "error", "message": f"Download failed: {error_output}"},
